@@ -76,6 +76,8 @@ main>.row h1{margin:2px 0}
 #player .row.ctr{margin-top:0}
 #player canvas#wv{height:24px!important}
 }
+body{background:#0a0a0c}
+#player{background:transparent!important;border-color:transparent!important}
 </style></head><body><main>
 <div class="row" style="justify-content:space-between"><div class="row"><h1 style="font:400 22px 'Kaushan Script',cursive">KNSH</h1></div>
 <details id="menu" style="position:relative"><summary aria-label="Menú" style="list-style:none;font-size:28px;padding:4px 10px;cursor:pointer">☰</summary>
@@ -265,7 +267,7 @@ function frame(){requestAnimationFrame(frame);if($('player').hidden)return;
  const R=w*.28*(1+pu*.045*Math.min($('amt').value,1.5));
  const shape=r=>{g.beginPath();for(let i=0;i<=720;i++){const a=i/720*Math.PI*2,m=Math.min(i,720-i),d=playing?(wave[(m>>1)%256]-128)/128:0,v=sm[1+Math.round(Math.abs(Math.sin(a))*24)]/255,spk=r==R?w*.11*v*v*Math.pow(Math.abs(Math.sin(a*19+spin*3)),1.4)*(.04+.96*Math.exp(-((Math.asin(Math.sin(a))/.45)**2)))*Math.min($('amt').value,1.2):0,q=Math.min(r*(1+d*Math.min(1,hit+.25*bass)*.1*(.08+.92*Math.cos(a)**4))+spk,w*.48);g.lineTo(Math.cos(a)*q,Math.sin(a)*q)}g.closePath()};
  g.lineJoin='round';
- shape(R);g.fillStyle='#08060c';g.fill();g.strokeStyle=col;g.globalAlpha=.1;g.lineWidth=w*(.05+hit*.02);g.stroke();g.globalAlpha=.25;g.lineWidth=w*.025;g.stroke();g.globalAlpha=1;g.lineWidth=6;g.stroke();
+ shape(R);g.fillStyle='#08060c';g.fill();g.strokeStyle=col;g.globalAlpha=.05;for(let k=7;k>0;k--){g.lineWidth=6+w*(.0085+hit*.002)*k;g.stroke()}g.globalAlpha=1;g.lineWidth=6;g.stroke();
  g.lineWidth=2;g.strokeStyle='#2c2438';for(let k=.45;k<.95;k+=.07){shape(R*k);g.stroke()}
  g.rotate(spin);g.lineWidth=R*.45;g.strokeStyle=col;g.globalAlpha=.22;for(const a of[0,Math.PI]){g.beginPath();g.arc(0,0,R*.68,a,a+.6);g.stroke()}g.globalAlpha=1;
  g.beginPath();g.arc(0,0,R*.33,0,7);g.fillStyle='#140a26';g.fill();g.lineWidth=4;g.strokeStyle=col;g.stroke();
@@ -362,14 +364,17 @@ function setBoost(){BS.forEach(([id],i)=>{const v=+$(id).value||0;bv[id]=v;$(id+
 function tone(){vn=BS.map(([, , ,type,f],i)=>{if(!i)return ctx.createGain();const b=ctx.createBiquadFilter();b.type=type;b.frequency.value=f;b.Q.value=.7;return b});setTimeout(setBoost);return vn}
 for(const [id] of BS){$(id).value=bv[id]||0;$(id).oninput=setBoost}
 $('vreset').onclick=()=>{for(const [id] of BS)$(id).value=0;setBoost()};setBoost();
-const dust=Array.from({length:26},()=>[Math.random(),Math.random(),Math.random()*1.8+.6,Math.random()*.02+.006]),bd=new Uint8Array(128),mw=new Float32Array(1024);let lastBg=0,glow=0;
+const dc2=document.createElement('canvas');dc2.style.cssText='position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:-1';$('bg').after(dc2);
+const spark=document.createElement('canvas');spark.width=spark.height=64;{const q=spark.getContext('2d'),r=q.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'#fff');r.addColorStop(.18,'rgba(255,255,255,.95)');r.addColorStop(.3,'rgba(190,215,255,.35)');r.addColorStop(1,'rgba(150,180,255,0)');q.fillStyle=r;q.fillRect(0,0,64,64)}
+const dust=Array.from({length:34},()=>[Math.random(),Math.random(),Math.random()*1.8+.6,Math.random()*.02+.006]),bd=new Uint8Array(128),mw=new Float32Array(1024);let lastBg=0,glow=0;
 function ambient(now){requestAnimationFrame(ambient);lastBg=now;
   const c=$('bg'),W=innerWidth,H=innerHeight,g=c.getContext('2d');if(c.width!=W>>2||c.height!=H>>2){c.width=W>>2;c.height=H>>2}g.setTransform(.25,0,0,.25,0,0);g.clearRect(0,0,W,H);palette();
  const live=an&&!au.paused;if(live)an.getByteFrequencyData(bd);const bass=live?(bd[0]+bd[1]+bd[2]+bd[3])/1020:0,t=now/1000;glow+=(bass**3-glow)*.25;
  const light=(x,y,r,col,a)=>{const q=g.createRadialGradient(x,y,0,x,y,r);q.addColorStop(0,'rgba('+col+','+a+')');q.addColorStop(1,'rgba('+col+',0)');g.fillStyle=q;g.fillRect(0,0,W,H)};
- light(W*(.15+.12*Math.sin(t*.23)),H*.18,W*.9,pal[0].map(Math.round),.3+glow*.15);light(W*(.9+.1*Math.cos(t*.19)),H*.45,W*.85,pal[1].map(Math.round),.3+glow*.15);light(W*(.35+.2*Math.sin(t*.15)),H*.95,W*.85,pal[2].map(Math.round),.2+glow*.15);
+ light(W*(.15+.12*Math.sin(t*.23)),H*.18,W*.9,pal[0].map(Math.round),.05+glow*.08);light(W*(.9+.1*Math.cos(t*.19)),H*.45,W*.85,pal[1].map(Math.round),.05+glow*.08);light(W*(.35+.2*Math.sin(t*.15)),H*.95,W*.85,pal[2].map(Math.round),.03+glow*.08);
  if(!$('player').hidden){const r=$('disc').getBoundingClientRect();light(r.left+r.width/2,r.top+r.height/2,r.width*(.55+glow*.2),pal[0].map(Math.round),glow*.55)}
- g.fillStyle='#fff';for(const [x,y,s,v] of dust){g.globalAlpha=.25;g.beginPath();g.arc((x+Math.sin(t*v*8+y*9)*.03)*W,((y-t*v)%1+1)%1*H,s,0,7);g.fill()}g.globalAlpha=1}
+ {const d=Math.min(3,window.devicePixelRatio||1),dw=Math.round(W*d),dh=Math.round(H*d),q=dc2.getContext('2d');if(dc2.width!=dw||dc2.height!=dh){dc2.width=dw;dc2.height=dh}q.setTransform(d,0,0,d,0,0);q.clearRect(0,0,W,H);for(const [x,y,s,v] of dust){const r=s*3.2;q.globalAlpha=.35+.25*Math.sin(t*1.4+x*20)+glow*.2;q.drawImage(spark,(x+Math.sin(t*v*8+y*9)*.03)*W-r,((y-t*v)%1+1)%1*H-r,r*2,r*2)}}
+ g.globalAlpha=1}
 requestAnimationFrame(ambient);
 var pal=[[0,130,255],[150,60,255],[0,220,255]],goal=pal.map(c=>[...c]),lastImg=null,lastSong=null;const base3=goal.map(c=>[...c]),pc=document.createElement('canvas');pc.width=pc.height=16;
 function palette(){const s=songs[cur];if(s!==lastSong){lastSong=s;}
