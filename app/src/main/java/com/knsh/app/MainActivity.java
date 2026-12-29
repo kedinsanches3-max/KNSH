@@ -33,7 +33,31 @@ public class MainActivity extends Activity {
         return true;
       }
     });
+    web.addJavascriptInterface(this, "KNSH");
+    MusicService.control = (c, v) -> runOnUiThread(() -> web.evaluateJavascript("knshCmd('" + c + "'," + v + ")", null));
+    if (android.os.Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 3);
     web.loadUrl("https://knsh.app/");
+  }
+  @JavascriptInterface public void update(String title, String sub, boolean playing, double pos, double dur, String art, boolean fav) {
+    runOnUiThread(() -> {
+      MusicService.title = title; MusicService.sub = sub; MusicService.playing = playing; MusicService.fav = fav;
+      MusicService.pos = (long) (pos * 1000); MusicService.dur = (long) (dur * 1000);
+      if (art != null && !"=".equals(art)) {
+        MusicService.art = null;
+        if (art.contains(",")) try {
+          byte[] d = android.util.Base64.decode(art.substring(art.indexOf(',') + 1), 0);
+          android.graphics.Bitmap x = android.graphics.BitmapFactory.decodeByteArray(d, 0, d.length);
+          if (x != null) MusicService.art = android.graphics.Bitmap.createScaledBitmap(x, 512, 512, true);
+        } catch (Exception e) { }
+      }
+      try {
+        if (MusicService.me != null) MusicService.me.refresh();
+        else if (playing) startForegroundService(new Intent(this, MusicService.class));
+      } catch (Exception e) { }
+    });
+  }
+  @Override protected void onDestroy() {
+    MusicService.control = null; stopService(new Intent(this, MusicService.class)); web.destroy(); super.onDestroy();
   }
   void walk(Uri tree, String id, List<Uri> out) {
     String[] cols = {Document.COLUMN_DOCUMENT_ID, Document.COLUMN_MIME_TYPE, Document.COLUMN_DISPLAY_NAME};
