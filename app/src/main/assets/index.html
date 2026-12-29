@@ -131,9 +131,9 @@ main>.row h1{margin:2px 0}
 <script>
 const $=id=>document.getElementById(id);let au=$('au');const au2=new Audio();
 const F=[31,62,125,250,500,1000,2000,4000,8000,16000];
-const base={'Bajos fuertes':[12,12,12,0,1.5,2,1.5,0,0,0],'Bajos suaves':[6,5,4,1,0,0,0,0,0,0],'Plano':Array(10).fill(0),'Voz clara':[-2,-2,-1,0,2,4,4,2,0,0]};
+const base={'Voz clara y bajos':[6,6,4,-1,0,1.5,3,2.5,1.5,1],'Bajos fuertes':[12,12,12,0,1.5,2,1.5,0,0,0],'Bajos suaves':[6,5,4,1,0,0,0,0,0,0],'Plano':Array(10).fill(0),'Voz clara':[-2,-2,-1,0,2,4,4,2,0,0]};
 let user={};try{user=JSON.parse(localStorage.getItem('presets'))||{}}catch(e){}
-let gains=[...base['Bajos fuertes']],ctx,filters,pre,songs=[],cur=-1;
+let gains=[...base['Voz clara y bajos']],ctx,filters,pre,songs=[],cur=-1;
 function audio(){
  if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:.25});
   pre=ctx.createGain();
@@ -144,12 +144,12 @@ function audio(){
   apply()}
  ctx.resume()}
 var probe,sw;
-function ramp(n,v,tc=.012){const p=n.gain||n,t=ctx.currentTime;p.cancelScheduledValues(t);p.setTargetAtTime(v,t,tc)}
+function ramp(n,v,tc=.012){const p=n.gain||n,t=ctx.currentTime;const now=p.value;p.cancelScheduledValues(0);p.setValueAtTime(now,t);p.setTargetAtTime(v,t,tc)}
 function headroom(){probe=probe||filters.map(f=>{const b=ctx.createBiquadFilter();b.type=f.type;b.frequency.value=f.frequency.value;b.Q.value=f.Q.value;return b});
  const hz=Float32Array.from({length:128},(_,i)=>20*Math.pow(1000,i/127)),mag=new Float32Array(128),ph=new Float32Array(128),sum=new Float32Array(128).fill(1);
  probe.forEach((b,i)=>{b.gain.value=gains[i];b.getFrequencyResponse(hz,mag,ph);mag.forEach((m,j)=>sum[j]*=m)});return Math.min(1,1.25/Math.max(...sum))}
 function apply(){if(filters){filters.forEach((b,i)=>ramp(b.gain,gains[i],.04));ramp(pre,headroom(),.04)}draw()}
-function swap(url){clearTimeout(sw);const d=au,go=()=>{d.src=url;d.play().catch(()=>{});if(d.g)ramp(d.g,1)};if(d.g&&!d.paused){ramp(d.g,0);sw=setTimeout(go,70)}else go()}
+function swap(url){clearTimeout(sw);const d=au,go=()=>{d.src=url;const play=()=>{if(ctx)ctx.resume();return d.play()};play().catch(()=>setTimeout(()=>{if(d===au&&d.src===url)play().catch(()=>{$('sub').textContent='Toca ▶ para continuar'})},400));if(d.g)ramp(d.g,1)};if(d.g&&!d.paused){ramp(d.g,0);sw=setTimeout(go,70)}else go()}
 function draw(){const c=$('cv'),w=c.width=c.clientWidth*2,h=c.height=260,g=c.getContext('2d');
  const p=gains.map((v,i)=>[(i+.5)*w/10,110-v*7.5]);
  g.strokeStyle='#332b24';g.lineWidth=2;[20,65,110,155,200].forEach(y=>{g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke()});
@@ -202,7 +202,7 @@ $('rmdir').onclick=()=>{const b=$('rmdir');if(!b.textContent.startsWith('¿'))re
 $('q').oninput=list;
 for(const b of $('tabs').children)b.onclick=()=>{tab=b.dataset.t;open=null;list()};
 list();
-function load(i){if(!songs.length)return;cur=(i+songs.length)%songs.length;audio();djStop();swap(songs[cur].url);const n=songs[cur].name.split(' / ');$('song').textContent=n.pop();$('sub').textContent=n[0]||'Audio';list()}
+function load(i){if(!songs.length)return;cur=(i+songs.length)%songs.length;heard.add(songs[cur].name);audio();djStop();swap(songs[cur].url);const n=songs[cur].name.split(' / ');$('song').textContent=n.pop();$('sub').textContent=n[0]||'Audio';list()}
 $('track').onclick=()=>{$('menu').open=false;$('file').click()};
 $('folder').onclick=()=>{$('menu').open=false;$('dir').click()};
 let pending=[];
@@ -212,13 +212,14 @@ $('file').onchange=e=>{const first=songs.length;for(const f of e.target.files){i
  if(songs.length==first)$('song').textContent='No encontré música ahí';else if(cur<0)load(first);else list();e.target.value=''};
 $('play').onclick=()=>{if(cur<0)return songs.length?load(0):$('file').click();audio();au.paused?au.play():au.pause()};
 au.onplay=()=>$('play').textContent='❚❚';au.onpause=()=>$('play').textContent='▶';
-au.onerror=()=>$('song').textContent='No se pudo abrir ese archivo. Prueba con un MP3.';
+au.onerror=()=>{$('song').textContent='No se pudo abrir ese archivo. Prueba con un MP3.';if(songs.length>1&&++errs<5)setTimeout(()=>load(following()),1200)};var errs=0;au.addEventListener('playing',()=>errs=0);au2.addEventListener('playing',()=>errs=0);
 $('prev').onclick=()=>load(step(-1));let shuf=false,rep=false,an;
 const group=()=>{const d=parts(songs[cur]).dir,f=fromFav&&favs.includes(songs[cur].name);return songs.map((s,i)=>i).filter(i=>f?favs.includes(songs[i].name):parts(songs[i]).dir==d).sort((a,b)=>parts(songs[a]).t.localeCompare(parts(songs[b]).t))};
 const step=n=>{if(!songs[cur])return cur+n;const g=group();return g[(g.indexOf(cur)+n+g.length)%g.length]??cur};
-const following=()=>{if(!shuf||!songs[cur])return step(1);const pool=group().filter(i=>i!=cur);return pool.length?pool[Math.floor(Math.random()*pool.length)]:cur};
+const heard=new Set();
+const following=()=>{if(!shuf||!songs[cur])return step(1);const g=group();heard.add(songs[cur].name);let pool=g.filter(i=>i!=cur&&!heard.has(songs[i].name));if(!pool.length){for(const i of g)heard.delete(songs[i].name);pool=g.filter(i=>i!=cur)}return pool.length?pool[Math.floor(Math.random()*pool.length)]:cur};
 $('next').onclick=()=>load(following());au.onended=()=>load(rep?cur:following());
-$('shuf').onclick=()=>{shuf=!shuf;$('shuf').classList.toggle('on',shuf)};
+$('shuf').onclick=()=>{shuf=!shuf;heard.clear();$('shuf').classList.toggle('on',shuf)};
 $('rep').onclick=()=>{rep=!rep;$('rep').classList.toggle('on',rep)};
 var lf=0,sv=0,lastCol,lastLiked,pu=0,av=0,pr=0,bph=0;const sm=new Float32Array(128),data=new Uint8Array(128),wave=new Uint8Array(256);var n8;
 function setup8d(src){const dry=ctx.createGain(),wet=ctx.createGain(),pan=ctx.createPanner();pan.panningModel='HRTF';
@@ -337,7 +338,7 @@ async function mix(){if(mixing||!plan||!plan.to||!songs.includes(plan.to))return
  nu.preservesPitch=true;nu.playbackRate=r;nu.currentTime=b.off+Math.max(0,Math.ceil((b.start-b.off)/b.beat))*b.beat;nu.g.gain.value=0;
  try{await nu.play()}catch(e){mixing=false;return}if(!mixing)return nu.pause();
  const t=ctx.currentTime,from=old.g.gain.value,curve=(f,v)=>Float32Array.from({length:64},(_,i)=>f(i/63*Math.PI/2)*v);
- old.g.gain.cancelScheduledValues(t);nu.g.gain.cancelScheduledValues(t);old.g.gain.setValueCurveAtTime(curve(Math.cos,from),t,len);nu.g.gain.setValueCurveAtTime(curve(Math.sin,b.vol),t,len);
+ old.g.gain.cancelScheduledValues(0);nu.g.gain.cancelScheduledValues(0);old.g.gain.setValueCurveAtTime(curve(Math.cos,from),t,len);nu.g.gain.setValueCurveAtTime(curve(Math.sin,b.vol),t,len);
  au=nu;cur=songs.indexOf(to);const nm=to.name.split(' / ');$('song').textContent=nm.pop();$('sub').textContent=nm[0]||'Audio';$('play').textContent='❚❚';list();plan=null;
  let steps=0;mt=setInterval(()=>{if(ctx.currentTime<t+len){return}
   old.pause();mixing=false;const x=nu.playbackRate-1;if(Math.abs(x)<.006){nu.playbackRate=1;clearInterval(mt)}else if(++steps%20==0)nu.playbackRate-=Math.sign(x)*.005},100)}
@@ -393,5 +394,5 @@ function knshSync(){const s=songs[cur];if(!window.KNSH||!s)return;const p=parts(
  KNSH.update(p.t,p.art!='Desconocido'?p.art:p.dir,on,au.currentTime,d,img===kArt?'=':img,liked);kArt=img}
 function knshCmd(c,v){if(c=='play'){if(au.paused)$('play').onclick()}else if(c=='pause'){if(!au.paused)$('play').onclick()}else if(c=='next')$('next').onclick();else if(c=='prev')$('prev').onclick();else if(c=='seek')au.currentTime=v;else if(c=='fav')$('fav').onclick();setTimeout(knshSync,200)}
 window.knshCmd=knshCmd;setInterval(knshSync,500);
-options('Bajos fuertes');sliders();draw();onresize=draw;
+options('Voz clara y bajos');sliders();draw();onresize=draw;
 </script></body></html>
