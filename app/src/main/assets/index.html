@@ -333,22 +333,23 @@ async function prepare(){busy=true;const from=songs[cur];try{$('djinfo').textCon
  let to,b;for(const s of c){try{const x=await info(s);if(!b||dist(a,x)<dist(a,b)){to=s;b=x}}catch(e){played.add(s)}}
  if(!to)throw 0;const len=Math.min(+$('djsec').value,a.dur*.25);plan={from,to,a,b,len,at:Math.max(a.dur*.7,Math.min(a.out,a.dur-len-1))};const o=other();o.src=to.url;o.load()}
  catch(e){plan={from,to:null};$('djinfo').textContent='No pude analizar esta canción; pasará sin mezcla.'}busy=false}
-async function mix(){if(mixing||!plan||!plan.to||!songs.includes(plan.to))return;mixing=true;const{to,a,b,len}=plan,old=au,nu=other();
+async function mix(){if(mixing||!plan||!plan.to||!songs.includes(plan.to))return;mixing=true;clearInterval(mt);const{to,a,b,len}=plan,old=au,nu=other();
  let r=a.bpm*old.playbackRate/b.bpm;while(r>1.41)r/=2;while(r<.71)r*=2;if(!$('djsync').checked||Math.abs(r-1)>.08)r=1;
- nu.preservesPitch=true;nu.playbackRate=r;nu.currentTime=b.off+Math.max(0,Math.ceil((b.start-b.off)/b.beat))*b.beat;nu.g.gain.value=0;
+ nu.preservesPitch=true;nu.playbackRate=r;nu.currentTime=b.off+Math.max(0,Math.ceil((b.start-b.off)/b.beat))*b.beat;nu.g.gain.cancelScheduledValues(0);nu.g.gain.value=0;
  try{await nu.play()}catch(e){mixing=false;return}if(!mixing)return nu.pause();
  const t=ctx.currentTime,from=old.g.gain.value,curve=(f,v)=>Float32Array.from({length:64},(_,i)=>f(i/63*Math.PI/2)*v);
  old.g.gain.cancelScheduledValues(0);nu.g.gain.cancelScheduledValues(0);old.g.gain.setValueCurveAtTime(curve(Math.cos,from),t,len);nu.g.gain.setValueCurveAtTime(curve(Math.sin,b.vol),t,len);
  au=nu;cur=songs.indexOf(to);const nm=to.name.split(' / ');$('song').textContent=nm.pop();$('sub').textContent=nm[0]||'Audio';$('play').textContent='❚❚';list();plan=null;
  let steps=0;mt=setInterval(()=>{if(ctx.currentTime<t+len){return}
-  old.pause();mixing=false;const x=nu.playbackRate-1;if(Math.abs(x)<.006){nu.playbackRate=1;clearInterval(mt)}else if(++steps%20==0)nu.playbackRate-=Math.sign(x)*.005},100)}
+  if(mixing){old.pause();mixing=false}const x=nu.playbackRate-1;if(Math.abs(x)<.006){nu.playbackRate=1;clearInterval(mt)}else if(++steps%20==0)nu.playbackRate-=Math.sign(x)*.005},100)}
 function djStop(){clearInterval(mt);mixing=false;plan=null;const o=other();if(o.g&&!o.paused){ramp(o.g,0);setTimeout(()=>{if(o!==au)o.pause()},70)}else o.pause();au.playbackRate=1;if(au.g)ramp(au.g,1)}
 setInterval(()=>{const on=$('djon').checked,s=songs[cur];if(!on||!s||au.paused||mixing)return;if(!plan||plan.from!==s){if(!busy)prepare();return}if(!plan.to)return;
  const{a,at}=plan,t=au.currentTime;$('djinfo').textContent=Math.round(a.bpm)+' BPM → '+Math.round(plan.b.bpm)+' BPM. Sigue: '+plan.to.name.split(' / ').pop()+' (mezcla en '+Math.max(0,Math.round(at-t))+' s)';
- if(t>=at&&((t-a.off)%a.beat<.1||t>at+a.beat))mix()},60);
+ if(t>=at&&((t-a.off)%a.beat<.1||t>at+a.beat))mix().catch(()=>{djStop();load(following())})},60);
+let lastT=-1,stall=0;setInterval(()=>{const s=songs[cur];if(!s||au.paused){stall=0;return}stall=au.currentTime===lastT?stall+1:0;lastT=au.currentTime;if(stall>=3){stall=0;const at=au.currentTime;djStop();au.src=s.url;au.currentTime=at;if(ctx)ctx.resume();au.play().catch(()=>{})}},1000);
 $('djon').onchange=()=>{const on=$('djon').checked;$('btndj').style.borderColor=on?'var(--am)':'var(--line)';plan=null;played.clear();if(on&&songs.length)audio();if(!on){djStop();$('djinfo').textContent='Apagado'}};
 $('djlen').onchange=()=>{$('djsec').value=$('djlen').value;$('djsec').oninput()};$('djsec').oninput=()=>{$('djsect').textContent=$('djsec').value+' s';plan=null};$('djorder').onchange=$('djsmart').onchange=()=>plan=null;
-$('next').onclick=()=>$('djon').checked&&!au.paused&&plan&&plan.to?mix():load(following());
+$('next').onclick=()=>load(following());
 const toggle=$('play').onclick;$('play').onclick=()=>{if(mixing)djStop();toggle()};
 function waves8(now){requestAnimationFrame(waves8);const c=$('w8'),W=innerWidth,H=innerHeight;if(!$('on8').checked){if(c.width>1)c.width=1;return}if(c.width!=W||c.height!=H){c.width=W;c.height=H}c.getContext('2d').clearRect(0,0,W,H);
  const g=c.getContext('2d'),dir=$('rev8').checked?-1:1,t=now/1000*(1+ +$('spd8').value*6)*dir,live=au.paused?.35:1;
