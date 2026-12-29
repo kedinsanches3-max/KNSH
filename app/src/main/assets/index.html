@@ -371,8 +371,6 @@ function ambient(now){requestAnimationFrame(ambient);lastBg=now;
   const c=$('bg'),W=innerWidth,H=innerHeight,g=c.getContext('2d');if(c.width!=W>>2||c.height!=H>>2){c.width=W>>2;c.height=H>>2}g.setTransform(.25,0,0,.25,0,0);g.clearRect(0,0,W,H);palette();
  const live=an&&!au.paused;if(live)an.getByteFrequencyData(bd);const bass=live?(bd[0]+bd[1]+bd[2]+bd[3])/1020:0,t=now/1000;glow+=(bass**3-glow)*.25;
  const light=(x,y,r,col,a)=>{const q=g.createRadialGradient(x,y,0,x,y,r);q.addColorStop(0,'rgba('+col+','+a+')');q.addColorStop(1,'rgba('+col+',0)');g.fillStyle=q;g.fillRect(0,0,W,H)};
- light(W*(.15+.12*Math.sin(t*.23)),H*.18,W*.9,pal[0].map(Math.round),.05+glow*.08);light(W*(.9+.1*Math.cos(t*.19)),H*.45,W*.85,pal[1].map(Math.round),.05+glow*.08);light(W*(.35+.2*Math.sin(t*.15)),H*.95,W*.85,pal[2].map(Math.round),.03+glow*.08);
- if(!$('player').hidden){const r=$('disc').getBoundingClientRect();light(r.left+r.width/2,r.top+r.height/2,r.width*(.55+glow*.2),pal[0].map(Math.round),glow*.55)}
  {const d=Math.min(3,window.devicePixelRatio||1),dw=Math.round(W*d),dh=Math.round(H*d),q=dc2.getContext('2d');if(dc2.width!=dw||dc2.height!=dh){dc2.width=dw;dc2.height=dh}q.setTransform(d,0,0,d,0,0);q.clearRect(0,0,W,H);for(const [x,y,s,v] of dust){const r=s*3.2;q.globalAlpha=.35+.25*Math.sin(t*1.4+x*20)+glow*.2;q.drawImage(spark,(x+Math.sin(t*v*8+y*9)*.03)*W-r,((y-t*v)%1+1)%1*H-r,r*2,r*2)}}
  g.globalAlpha=1}
 requestAnimationFrame(ambient);
